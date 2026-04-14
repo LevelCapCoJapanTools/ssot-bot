@@ -1,0 +1,54 @@
+name: CI - ssot-bot
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "apps/python/ssot-bot/**"
+      - ".github/workflows/ci-ssot-bot.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-ssot-bot-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/python/ssot-bot
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: |
+            apps/python/ssot-bot/requirements.txt
+            apps/python/ssot-bot/requirements-dev.txt
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Format check (black)
+        run: black --check .
+
+      - name: Lint (ruff)
+        run: ruff check .
+
+      - name: Type check (mypy)
+        run: mypy bot.py main.py tests/test_bot.py
+
+      - name: Test (pytest)
+        run: python -m pytest -v
+
+      - name: Security audit (pip-audit)
+        run: pip-audit -r requirements.txt
